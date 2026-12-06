@@ -1,0 +1,65 @@
+# Data governance policy, loaded into gov_* tables in the cloud database.
+# Classification levels (lowest to highest): PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED.
+# Columns not listed are INTERNAL.
+
+levels:
+  PUBLIC: Safe to share outside the company. Reference data such as product names and regions.
+  INTERNAL: For employees doing their job. Operational facts without personal or financial sensitivity.
+  CONFIDENTIAL: Business-sensitive. Revenue, discounts, budgets and pseudonymous customer ids; need-to-know only.
+  RESTRICTED: Personal data (PII). Names, contact details, addresses, dates of birth. Masked unless the role is approved for PII, and every access is audited.
+
+classifications:
+  dim_region:   {region_id: {class: PUBLIC}, region_name: {class: PUBLIC}}
+  dim_product:  {product_id: {class: PUBLIC}, product_name: {class: PUBLIC}, product_line: {class: PUBLIC}, list_price: {class: PUBLIC}}
+  dim_channel:  {channel_id: {class: PUBLIC}, channel_name: {class: PUBLIC}}
+  dim_month:    {month_key: {class: PUBLIC}, month_start: {class: PUBLIC}, month_name: {class: PUBLIC}, quarter: {class: PUBLIC}, year: {class: PUBLIC}}
+  dim_customer:
+    customer_id:    {class: CONFIDENTIAL, pii_type: identifier}   # pseudonymous surrogate id (tokenized at ingestion)
+    full_name:      {class: RESTRICTED, pii_type: name, masking: redact}
+    email:          {class: RESTRICTED, pii_type: email, masking: mask_email}
+    phone:          {class: RESTRICTED, pii_type: phone, masking: mask_phone}
+    street_address: {class: RESTRICTED, pii_type: address, masking: redact}
+    date_of_birth:  {class: RESTRICTED, pii_type: date_of_birth, masking: year_only}
+    segment:        {class: INTERNAL}
+    region_id:      {class: PUBLIC}
+    signup_date:    {class: INTERNAL}
+  fact_subscription_monthly:
+    customer_id:  {class: CONFIDENTIAL, pii_type: identifier}
+    mrr:          {class: CONFIDENTIAL}
+    discount_amt: {class: CONFIDENTIAL}
+  fact_order:
+    customer_id: {class: CONFIDENTIAL, pii_type: identifier}
+    amount:      {class: CONFIDENTIAL}
+  fact_budget:
+    budget_mrr: {class: CONFIDENTIAL}
+
+# access levels per table: full | masked (RESTRICTED columns masked) | none
+# denied_columns: columns removed from the role's view of a table entirely
+roles:
+  data_steward:
+    description: Approved for PII. Full access, every query audited.
+    tables: {dim_customer: full, fact_subscription_monthly: full, fact_order: full, fact_budget: full,
+             dim_region: full, dim_product: full, dim_channel: full, dim_month: full}
+  analyst:
+    description: Business analyst. All facts; customer PII masked.
+    tables: {dim_customer: masked, fact_subscription_monthly: masked, fact_order: masked, fact_budget: full,
+             dim_region: full, dim_product: full, dim_channel: full, dim_month: full}
+  executive:
+    description: Aggregates only. No customer table and no customer ids.
+    tables: {dim_customer: none, fact_subscription_monthly: full, fact_order: full, fact_budget: full,
+             dim_region: full, dim_product: full, dim_channel: full, dim_month: full}
+    denied_columns:
+      fact_subscription_monthly: [customer_id]
+      fact_order: [customer_id]
+  east_regional_manager:
+    description: Sees the East region only; PII masked.
+    tables: {dim_customer: masked, fact_subscription_monthly: masked, fact_order: masked, fact_budget: full,
+             dim_region: full, dim_product: full, dim_channel: full, dim_month: full}
+    row_filters:
+      fact_subscription_monthly: "region_id = 'R-EAST'"
+      fact_order: "region_id = 'R-EAST'"
+      fact_budget: "region_id = 'R-EAST'"
+      dim_customer: "region_id = 'R-EAST'"
+  guest:
+    description: Reference data only.
+    tables: {dim_region: full, dim_product: full, dim_channel: full, dim_month: full}

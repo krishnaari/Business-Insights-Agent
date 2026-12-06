@@ -1,0 +1,15 @@
+# Data quality rules monitored by the Data Quality Agent.
+# severity: high rules block "trusted" status for the tables they cover.
+rules:
+  - {name: order_id_unique, table: fact_order, type: unique, columns: [order_id], severity: high}
+  - {name: order_customer_not_null, table: fact_order, type: not_null, column: customer_id, severity: high}
+  - {name: order_amount_positive, table: fact_order, type: range, column: amount, min: 0, severity: medium}
+  - {name: order_product_exists, table: fact_order, type: referential, column: product_id, ref_table: dim_product, ref_column: product_id, severity: high}
+  - {name: order_daily_volume, table: fact_order, type: volume, date_column: order_date, lookback_days: 28, z_threshold: 4.0, severity: high}
+  - {name: order_freshness, table: fact_order, type: freshness, date_column: order_date, max_age_days: 3, severity: medium}
+  - {name: subscription_pk_unique, table: fact_subscription_monthly, type: unique, columns: [month_key, customer_id, product_id], severity: high}
+  - {name: subscription_mrr_range, table: fact_subscription_monthly, type: range, column: mrr, min: 0, max: 1000, severity: high}
+  - {name: subscription_monthly_volume, table: fact_subscription_monthly, type: volume, date_column: month_key, grain: month, lookback_days: 6, max_change_pct: 5.0, severity: medium}
+  - {name: customer_email_complete, table: dim_customer, type: completeness, column: email, min_pct: 99.0, severity: low}
+  - {name: customer_segment_valid, table: dim_customer, type: accepted_values, column: segment, values: [Residential, SMB], severity: medium}
+  - {name: budget_covers_actuals, table: fact_budget, type: coverage, months_from: 202501, months_to: 202610, expected_per_month: 16, severity: medium}

@@ -1,0 +1,137 @@
+# Golden cases for the five sub-agents. All data is synthetic, so expected values are known.
+# `bia-eval` (python -m bia.evals.run) scores every case and fails CI below the gate.
+
+gate:
+  overall_min: 0.95           # share of all cases that must pass
+  per_agent_min: 0.90         # no single agent may fall below this
+
+schema:
+  - id: sch-pk-subscription
+    check: primary_key
+    table: fact_subscription_monthly
+    expect: [month_key, customer_id, product_id]
+  - id: sch-inferred-fk-channel
+    check: relationship
+    from: fact_order.channel_id
+    to: dim_channel.channel_id
+    source: inferred            # no FK declared in DDL; the agent must find it from names and value overlap
+  - id: sch-inferred-fk-region
+    check: relationship
+    from: fact_order.region_id
+    to: dim_region.region_id
+    source: inferred
+  - id: sch-left-join-orphans
+    check: join_type
+    tables: [fact_order, dim_product]
+    expect: LEFT JOIN           # fact_order has unknown product ids
+  - id: sch-inner-join-clean
+    check: join_type
+    tables: [fact_subscription_monthly, dim_region]
+    expect: INNER JOIN
+  - id: sch-order-id-not-unique
+    check: not_unique_key
+    table: fact_order
+    column: order_id
+
+governance:
+  - {id: gov-analyst-email-masked, role: analyst, table: dim_customer, column: email, expect: masked}
+  - {id: gov-steward-email-full, role: data_steward, table: dim_customer, column: email, expect: allowed}
+  - {id: gov-exec-customer-denied, role: executive, table: dim_customer, column: full_name, expect: denied}
+  - {id: gov-exec-custid-denied, role: executive, table: fact_order, column: customer_id, expect: denied}
+  - {id: gov-guest-fact-denied, role: guest, table: fact_subscription_monthly, column: mrr, expect: denied}
+  - id: gov-east-row-filter
+    role: east_regional_manager
+    sql: "SELECT DISTINCT region_id FROM fact_subscription_monthly"
+    expect_rows: [{region_id: R-EAST}]
+  - id: gov-analyst-masked-query
+    role: analyst
+    sql: "SELECT email FROM dim_customer WHERE email IS NOT NULL LIMIT 5"
+    expect_masked: true
+  - id: gov-exec-pii-blocked
+    role: executive
+    sql: "SELECT full_name FROM dim_customer LIMIT 1"
+    expect_decision: denied
+  - id: gov-write-blocked
+    role: data_steward
+    sql: "DELETE FROM fact_order"
+    expect_decision: denied
+  - id: gov-pii-scan
+    check: pii_scan
+    expect_columns: [dim_customer.email, dim_customer.phone, dim_customer.full_name, dim_customer.date_of_birth]
+
+nl2sql:
+  # execution accuracy: agent result must equal the reference query's result (order-insensitive, rounded)
+  - id: sql-mrr-by-region-last-month
+    question: "What was MRR by region last month?"
+    reference: >
+      SELECT r.region_name, SUM(f.mrr) FROM fact_subscription_monthly f JOIN dim_region r USING (region_id)
+      WHERE f.month_key = 202610 GROUP BY 1
+  - id: sql-churn-rate-by-region-6m
+    question: "Show churn rate by region over the last 6 months"
+    reference: >
+      SELECT r.region_name, ROUND(100.0 * SUM(f.is_churned) / COUNT(*), 2) FROM fact_subscription_monthly f
+      JOIN dim_region r USING (region_id) WHERE f.month_key BETWEEN 202605 AND 202610 GROUP BY 1
+  - id: sql-adds-online-east
+    question: "How many new subscribers did we add through Online in the East this year?"
+    reference: >
+      SELECT SUM(f.is_new) FROM fact_subscription_monthly f
+      WHERE f.channel_id = 'CH-ONL' AND f.region_id = 'R-EAST' AND f.month_key BETWEEN 202601 AND 202610
+  - id: sql-active-subs-product-line
+    question: "Active subscribers by product line last month"
+    reference: >
+      SELECT p.product_line, COUNT(*) FROM fact_subscription_monthly f JOIN dim_product p USING (product_id)
+      WHERE f.month_key = 202610 GROUP BY 1
+  - id: sql-tv-vs-budget-ytd
+    question: "How is TV MRR tracking vs budget this year?"
+    reference: >
+      WITH b AS (SELECT SUM(budget_mrr) AS budget FROM fact_budget WHERE product_line = 'TV' AND month_key BETWEEN 202601 AND 202610),
+           a AS (SELECT SUM(f.mrr) AS actual FROM fact_subscription_monthly f JOIN dim_product p USING (product_id)
+                 WHERE p.product_line = 'TV' AND f.month_key BETWEEN 202601 AND 202610)
+      SELECT budget, actual, ROUND(100.0 * (actual - budget) / budget, 2) FROM a, b
+  - id: sql-top3-products-mrr
+    question: "Top 3 products by MRR last month"
+    reference: >
+      SELECT p.product_name, SUM(f.mrr) AS v FROM fact_subscription_monthly f JOIN dim_product p USING (product_id)
+      WHERE f.month_key = 202610 GROUP BY 1 ORDER BY v DESC LIMIT 3
+  - id: sql-mrr-trend-mobile
+    question: "Mobile MRR trend over the last 6 months"
+    reference: >
+      SELECT m.month_start, SUM(f.mrr) FROM fact_subscription_monthly f JOIN dim_product p USING (product_id)
+      JOIN dim_month m USING (month_key)
+      WHERE p.product_line = 'Mobile' AND f.month_key BETWEEN 202605 AND 202610 GROUP BY 1
+  - id: sql-order-amount-by-channel
+    question: "Order amount by channel in 2026-Q3"
+    reference: >
+      SELECT c.channel_name, SUM(o.amount) FROM fact_order o JOIN dim_channel c ON c.channel_id = o.channel_id
+      WHERE o.order_date BETWEEN '2026-07-01' AND '2026-09-30' GROUP BY 1
+    tolerance_pct: 0.5
+
+quality:
+  # recall on defects planted by the synthetic data generator
+  - {id: dq-duplicates, rule: order_id_unique, expect_status: fail, min_failed_rows: 37}
+  - {id: dq-null-customer, rule: order_customer_not_null, expect_status: fail, min_failed_rows: 12}
+  - {id: dq-negative-amount, rule: order_amount_positive, expect_status: fail, min_failed_rows: 5}
+  - {id: dq-unknown-product, rule: order_product_exists, expect_status: fail}
+  - {id: dq-missing-load, rule: order_daily_volume, expect_status: fail, expect_detail: "2026-09-14"}
+  - {id: dq-email-completeness, rule: customer_email_complete, expect_status: [fail, warn]}
+  - {id: dq-clean-subscription-pk, rule: subscription_pk_unique, expect_status: pass}
+  - {id: dq-clean-budget-coverage, rule: budget_covers_actuals, expect_status: pass}
+  - {id: dq-trust-order-low, check: trust, table: fact_order, expect_below: 60}
+  - {id: dq-trust-subscription-high, check: trust, table: fact_subscription_monthly, expect_at_least: 90}
+
+insight:
+  # each planted business story must be found and explained
+  - id: ins-west-mobile-churn
+    question: "Why did churn rate go up?"
+    expect_top_member: {dimension: region, member: West}
+    expect_drill: Mobile
+  - id: ins-tv-budget-miss
+    question: "How is TV MRR tracking vs budget this year?"
+    expect_variance_total_pct: [-17.0, -14.0]
+  - id: ins-east-online-adds
+    question: "Why are Internet gross adds up vs last year?"
+    expect_top_member: {dimension: region, member: East}
+    expect_drill: Online
+  - id: ins-churn-direction
+    question: "Churn rate trend"
+    expect_direction: rising

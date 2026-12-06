@@ -1,0 +1,125 @@
+# Business semantic layer used by the Natural Language to SQL Agent.
+# Business terms map to governed metric definitions, so "revenue" means the
+# same SQL for everyone. Synonyms are matched case-insensitively.
+
+metrics:
+  mrr:
+    label: Monthly recurring revenue
+    fact: fact_subscription_monthly
+    expr: SUM(f.mrr)
+    format: currency
+    synonyms: [revenue, mrr, recurring revenue, sales, monthly revenue]
+  active_subscribers:
+    label: Active subscribers
+    fact: fact_subscription_monthly
+    expr: COUNT(*)
+    format: number
+    semi_additive: true
+    synonyms: [subscribers, subscriptions, subscriber base, customers, base]
+  gross_adds:
+    label: Gross adds
+    fact: fact_subscription_monthly
+    expr: SUM(f.is_new)
+    format: number
+    synonyms: [gross adds, new subscribers, new customers, acquisitions, sign ups, signups]
+  churned:
+    label: Churned subscriptions
+    fact: fact_subscription_monthly
+    expr: SUM(f.is_churned)
+    format: number
+    synonyms: [churned, disconnects, cancellations, churn count]
+  churn_rate:
+    label: Churn rate
+    fact: fact_subscription_monthly
+    expr: ROUND(100.0 * SUM(f.is_churned) / NULLIF(COUNT(*), 0), 2)
+    format: percent
+    additive: false
+    synonyms: [churn rate, churn, attrition, attrition rate]
+  arpu:
+    label: ARPU
+    fact: fact_subscription_monthly
+    expr: ROUND(SUM(f.mrr) / NULLIF(COUNT(*), 0), 2)
+    format: currency
+    additive: false
+    synonyms: [arpu, average revenue per user, average revenue per subscriber]
+  discounts:
+    label: Discounts
+    fact: fact_subscription_monthly
+    expr: SUM(f.discount_amt)
+    format: currency
+    synonyms: [discounts, promotions, promo spend]
+  budget_mrr:
+    label: Budget MRR
+    fact: fact_budget
+    expr: SUM(f.budget_mrr)
+    format: currency
+    synonyms: [budget, plan, target, forecast]
+  order_amount:
+    label: Order bookings
+    fact: fact_order
+    expr: SUM(f.amount)
+    format: currency
+    synonyms: [bookings, order value, order amount, order revenue]
+  orders:
+    label: Orders
+    fact: fact_order
+    expr: COUNT(DISTINCT f.order_id)
+    format: number
+    synonyms: [orders, order count, number of orders]
+
+dimensions:
+  month:
+    label: Month
+    table: dim_month
+    column: month_start
+    synonyms: [month, monthly, by month, trend, over time, month over month]
+  quarter:
+    label: Quarter
+    table: dim_month
+    column: quarter
+    synonyms: [quarter, quarterly, by quarter]
+  year:
+    label: Year
+    table: dim_month
+    column: year
+    synonyms: [year, yearly, annual, by year]
+  region:
+    label: Region
+    table: dim_region
+    column: region_name
+    synonyms: [region, regions, market, area, by region]
+    values: [East, West, North, South]
+  product_line:
+    label: Product line
+    table: dim_product
+    column: product_line
+    synonyms: [product line, product lines, line of business, service, by product]
+    values: [Internet, Mobile, TV, Voice]
+  product:
+    label: Product
+    table: dim_product
+    column: product_name
+    synonyms: [product name, plan, package, by plan]
+  channel:
+    label: Channel
+    table: dim_channel
+    column: channel_name
+    synonyms: [channel, channels, sales channel, by channel]
+    values: [Retail, Online, Telesales, Partner]
+  segment:
+    label: Customer segment
+    table: dim_customer
+    column: segment
+    synonyms: [segment, customer segment, customer type]
+    values: [Residential, SMB]
+
+# Time phrases -> month_key range, relative to the latest complete month.
+time_phrases:
+  last 3 months: {months: 3}
+  last quarter: {months: 3}
+  last 6 months: {months: 6}
+  last 12 months: {months: 12}
+  last year: {months: 12}
+  this year: {ytd: true}
+  year to date: {ytd: true}
+  ytd: {ytd: true}

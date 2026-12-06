@@ -1,0 +1,11 @@
+# Default look of the insights dashboard. Every setting can also be changed in the
+# page itself (Customize panel) and saved / loaded there as a JSON theme file.
+theme: default            # default | ocean | slate | high_contrast
+mode: light               # light | dark
+number_format: compact    # compact ($1.4M) | full ($1,402,003)
+decimals: 1
+currency: "$"
+trend_chart: line         # line | bar
+density: comfortable      # comfortable | compact
+sections: [kpis, story, trend, drivers, variance, result, quality, governance, sql, trace]
+title: Business Insights

@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-eval:
+    runs-on: ubuntu-latest
+    env:
+      BIA_LLM_BACKEND: offline      # deterministic planner; no cloud credentials needed in CI
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Build the synthetic warehouse
+        run: bia init
+      - name: Unit tests
+        run: pytest -q
+      - name: Evaluation gate (all five agents)
+        run: python -m bia.evals.run
+      - name: Example end-to-end run and dashboard
+        run: |
+          bia run "Why did churn rate go up?" --role analyst
+          bia dashboard "How is TV MRR tracking vs budget this year?" --role analyst
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: insights-dashboard-and-evals
+          path: |
+            reports/insights_dashboard.html
+            reports/eval_report.json

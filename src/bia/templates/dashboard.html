@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Insights</title>
+<style>
+:root{
+  --primary:#257de0; --accent:#f47230; --neg:#ec4647; --mid:#efefef;
+  --page:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink2:#666666; --grid:#e7e7e7; --axis:#c2c2c2;
+  --ring:rgba(11,11,11,.10); --good:#0aac23; --warn:#fbb315; --serious:#f18a59; --crit:#dc3c3d;
+  --up:#006c10; --gap:20px; --pad:20px; --radius:10px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+[data-mode="dark"]{
+  --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#303030; --axis:#474747;
+  --ring:rgba(255,255,255,.10); --mid:#383838; --neg:#eb6263; --up:#53c556;
+}
+[data-density="compact"]{--gap:12px; --pad:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.45}
+header{background:var(--surface);border-bottom:1px solid var(--ring);padding:18px 28px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header h1{margin:0;font-size:20px}
+header .q{color:var(--ink2);margin-top:2px}
+.meta{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--ring);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--ink2);background:var(--surface)}
+.chip b{color:var(--ink)}
+button,select,input{font:inherit;color:var(--ink)}
+.btn{border:1px solid var(--ring);background:var(--surface);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+main{padding:var(--gap) 28px 40px;display:grid;grid-template-columns:repeat(12,1fr);gap:var(--gap);max-width:1400px;margin:0 auto}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:var(--radius);padding:var(--pad);min-width:0}
+.card h2{font-size:15px;margin:0 0 2px}
+.card .sub{color:var(--ink2);font-size:12px;margin-bottom:12px}
+.span12{grid-column:span 12}.span8{grid-column:span 8}.span6{grid-column:span 6}.span4{grid-column:span 4}
+@media(max-width:980px){.span8,.span6,.span4{grid-column:span 12}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap)}
+@media(max-width:780px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi .label{color:var(--ink2);font-size:12px}
+.kpi .value{font-size:28px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .delta{font-size:12px;margin-top:2px;color:var(--ink2)}
+.story h3{margin:0 0 8px;font-size:17px;border-left:4px solid var(--accent);padding-left:10px}
+.story ul{margin:0 0 8px 0;padding-left:20px}
+.story .next{color:var(--ink2);font-size:13px}
+svg text{fill:var(--ink2);font-size:11px}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--ring);box-shadow:0 4px 14px rgba(0,0,0,.12);border-radius:8px;padding:8px 10px;font-size:12px;display:none;z-index:20}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{color:var(--ink2);font-weight:600;font-size:12px}
+td.num,th.num{text-align:right}
+.tablewrap{overflow:auto;max-height:340px}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:11px;line-height:1}
+.dot.good{background:var(--good)}.dot.warning{background:var(--warn);color:#0b0b0b}.dot.serious{background:var(--serious)}.dot.critical{background:var(--crit)}
+pre{background:var(--page);border:1px solid var(--ring);border-radius:8px;padding:12px;overflow:auto;font-size:12px;margin:0}
+.issues .issue{border-top:1px solid var(--grid);padding:8px 0}
+.issues .issue:first-child{border-top:0}
+.muted{color:var(--ink2)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-bottom:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.trace{display:grid;gap:10px}
+.trace .step{border:1px solid var(--ring);border-radius:8px;padding:10px 12px}
+
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.tools span{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:var(--page);border:1px solid var(--ring);border-radius:6px;padding:1px 6px}
+/* Customize drawer */
+#panel{position:fixed;top:0;right:0;height:100%;width:340px;max-width:92vw;background:var(--surface);border-left:1px solid var(--ring);box-shadow:-8px 0 24px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .2s;z-index:30;overflow:auto;padding:20px}
+#panel.open{transform:none}
+#panel h2{font-size:16px;margin:0 0 12px}
+#panel fieldset{border:0;border-top:1px solid var(--grid);margin:0;padding:12px 0}
+#panel legend{font-size:12px;font-weight:600;color:var(--ink2);padding:0}
+#panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+#panel select,#panel input[type=number]{border:1px solid var(--ring);border-radius:6px;padding:4px 6px;background:var(--surface);width:140px}
+#panel input[type=color]{width:44px;height:28px;border:1px solid var(--ring);border-radius:6px;background:none;padding:0}
+.seg{display:inline-flex;border:1px solid var(--ring);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:4px 10px;cursor:pointer}
+.seg button.on{background:var(--primary);color:#fff}
+.toggles label{justify-content:flex-start !important}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+footer{color:var(--ink2);font-size:12px;text-align:center;padding:0 0 28px}
+@media print{header .actions,#panel{display:none}body{background:#fff}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title">Business Insights</h1>
+    <div class="q" id="question"></div>
+  </div>
+  <div class="meta" id="meta"></div>
+  <div class="actions row" style="margin:0">
+    <button class="btn" id="csvBtn" title="Download the query result as CSV">Download CSV</button>
+    <button class="btn" onclick="window.print()">Print</button>
+    <button class="btn primary" id="custBtn" aria-controls="panel">Customize</button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="span12" data-section="kpis"><div class="kpis" id="kpis"></div></section>
+  <section class="card span12 story" data-section="story" id="story"></section>
+  <section class="card span8" data-section="trend"><h2 id="trendTitle">Trend</h2><div class="sub" id="trendSub"></div><div id="trend"></div></section>
+  <section class="card span4" data-section="drivers"><h2>What drove the change</h2><div class="sub" id="driverSub"></div><div id="drivers"></div></section>
+  <section class="card span6" data-section="variance"><h2>Variance</h2><div class="sub" id="varSub"></div><div id="variance"></div></section>
+  <section class="card span6" data-section="result"><h2>Query result</h2><div class="sub" id="resSub"></div><div class="tablewrap" id="result"></div></section>
+  <section class="card span6" data-section="quality"><h2>Data quality and trust</h2><div class="sub">Rules from the Data Quality Agent for the tables used</div><div id="quality"></div></section>
+  <section class="card span6" data-section="governance"><h2>Governed access</h2><div class="sub" id="govSub"></div><div class="tablewrap" id="governance"></div></section>
+  <section class="card span12" data-section="sql"><h2>Generated SQL</h2><div class="sub">Built by the NL to SQL Agent from the semantic model, validated and executed through governance</div><pre id="sql"></pre><div id="opt"></div></section>
+  <section class="card span12" data-section="trace"><h2>Agent trace</h2><div class="sub">Each sub-agent, the tools it called and its answer</div><div class="trace" id="trace"></div></section>
+</main>
+<footer id="foot"></footer>
+<div class="tip" id="tip"></div>
+
+<aside id="panel" aria-label="Customize dashboard">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2>Customize</h2><button class="btn" id="closePanel">Close</button></div>
+  <fieldset><legend>Theme</legend>
+    <label>Preset <select id="c_theme"><option value="default">Default</option><option value="ocean">Ocean</option><option value="slate">Slate</option><option value="high_contrast">High contrast</option></select></label>
+    <label>Primary color <input type="color" id="c_primary"></label>
+    <label>Accent color <input type="color" id="c_accent"></label>
+    <label>Mode <span class="seg" id="c_mode"><button data-v="light">Light</button><button data-v="dark">Dark</button></span></label>
+    <label>Density <span class="seg" id="c_density"><button data-v="comfortable">Comfortable</button><button data-v="compact">Compact</button></span></label>
+  </fieldset>
+  <fieldset><legend>Format</legend>
+    <label>Numbers <select id="c_number_format"><option value="compact">Compact (1.2M)</option><option value="full">Full (1,234,567)</option></select></label>
+    <label>Decimals <input type="number" id="c_decimals" min="0" max="3"></label>
+    <label>Currency <select id="c_currency"><option>$</option><option>€</option><option>£</option><option>₹</option><option>¥</option></select></label>
+    <label>Trend chart <span class="seg" id="c_trend_chart"><button data-v="line">Line</button><button data-v="bar">Bar</button></span></label>
+  </fieldset>
+  <fieldset class="toggles"><legend>Sections</legend><div id="c_sections"></div></fieldset>
+  <fieldset><legend>Theme file</legend>
+    <div class="row">
+      <button class="btn" id="exportTheme">Export theme</button>
+      <label class="btn" style="margin:0;display:inline-block">Import theme<input type="file" id="importTheme" accept="application/json" hidden></label>
+      <button class="btn" id="resetTheme">Reset</button>
+    </div>
+    <p class="muted" style="font-size:12px">Settings are saved in this browser. Export a theme file to share it, or set defaults in conf/dashboard_theme.yaml.</p>
+  </fieldset>
+</aside>
+
+<script>
+const DATA = /*__DATA__*/null;
+const PRESETS = {
+  default:{primary:"#257de0",accent:"#f47230"},
+  ocean:{primary:"#1b64be",accent:"#00b894"},
+  slate:{primary:"#475569",accent:"#2370cd"},
+  high_contrast:{primary:"#1757ac",accent:"#dc3c3d"}
+};
+const SECTION_LABELS = {kpis:"KPI tiles",story:"Narrative",trend:"Trend",drivers:"Drivers",variance:"Variance",result:"Query result",quality:"Data quality",governance:"Governance",sql:"SQL",trace:"Agent trace"};
+const KEY = "bia.dashboard.theme";
+const AGENT_NAMES = {schema:"Schema Understanding", governance:"Data Governance", nl2sql:"NL to SQL", quality:"Data Quality", insight:"Business Insight"};
+const base = Object.assign({theme:"default",mode:"light",number_format:"compact",decimals:1,currency:"$",trend_chart:"line",density:"comfortable",sections:Object.keys(SECTION_LABELS),title:"Business Insights"}, (DATA && DATA.theme) || {});
+base.primary = base.primary || PRESETS[base.theme]?.primary || PRESETS.default.primary;
+base.accent = base.accent || PRESETS[base.theme]?.accent || PRESETS.default.accent;
+let T = load();
+
+function load(){ try{ return Object.assign({}, base, JSON.parse(localStorage.getItem(KEY)||"{}")); }catch(e){ return Object.assign({}, base); } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(T)); }catch(e){} }
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- number formatting ---------- */
+function num(v, kind){
+  if (v === null || v === undefined || isNaN(v)) return "n/a";
+  const d = +T.decimals;
+  if (kind === "percent") return v.toFixed(Math.max(d,1)) + "%";
+  const cur = kind === "currency" ? T.currency : "";
+  const a = Math.abs(v), sign = v < 0 ? "-" : "";
+  if (T.number_format === "compact" && a >= 1000){
+    const [div, s] = a >= 1e9 ? [1e9,"B"] : a >= 1e6 ? [1e6,"M"] : [1e3,"K"];
+    return sign + cur + (a/div).toFixed(d) + s;
+  }
+  return sign + cur + a.toLocaleString(undefined,{maximumFractionDigits: kind==="count"?0:d, minimumFractionDigits:0});
+}
+const pct = (v, signed=true) => v === null || v === undefined ? "n/a" : (signed && v > 0 ? "+" : "") + (+v).toFixed(Math.max(+T.decimals,1)) + "%";
+const MK = () => DATA.metric.format;
+
+/* ---------- tooltip ---------- */
+const tip = $("tip");
+function showTip(html, ev){ tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip(){ tip.style.display = "none"; }
+
+/* ---------- KPI tiles ---------- */
+function renderKpis(){
+  const t = DATA.trend, h = DATA.history, v = DATA.variance, k = [];
+  if (t && t.latest){
+    k.push({label:`${DATA.metric.label}, ${monthName(t.latest.month)}`, value:num(t.latest.value, MK()), delta:`${pct(t.mom_pct)} vs prior month`});
+    k.push({label:"Year over year", value:pct(t.yoy_pct), delta:h && h.same_month_last_year ? `${monthName(h.same_month_last_year.month)}: ${num(h.same_month_last_year.value, MK())}` : ""});
+    k.push({label:"Last 3 months vs prior 3", value:pct(t.last3_vs_prior3_pct), delta:`Trend ${t.direction} (${pct(t.slope_pct_per_month)} a month)`});
+  }
+  if (v && v.total) k.push({label:`Vs ${v.against.replace("_"," ")}, ${v.period}`, value:pct(v.total.variance_pct), delta:`${num(v.total.variance, MK())} on ${num(v.total.comparison, MK())}`});
+  else if (h) k.push({label:"Vs trailing 12-month average", value:pct(h.vs_trailing_avg_pct), delta:`Average ${num(h.trailing_12m_avg, MK())}`});
+  $("kpis").innerHTML = k.map(x => `<div class="card kpi"><div class="label">${esc(x.label)}</div><div class="value">${esc(x.value)}</div><div class="delta">${esc(x.delta)}</div></div>`).join("")
+    || `<div class="card muted">No KPIs for this run.</div>`;
+}
+
+/* ---------- narrative ---------- */
+function renderStory(){
+  const s = DATA.story;
+  $("story").innerHTML = s ? `<h3>${esc(s.headline)}</h3><ul>${(s.bullets||[]).map(b=>`<li>${esc(b)}</li>`).join("")}</ul><div class="next"><b>Next step:</b> ${esc(s.next_step||"")}</div>`
+    : `<h3>${esc(DATA.summary || "No narrative for this run")}</h3>`;
+}
+
+/* ---------- trend chart (single series, one axis) ---------- */
+function monthName(m){ const [y,mm] = String(m).split("-"); return new Date(+y, +mm-1, 1).toLocaleString("en-US",{month:"short", year:"numeric"}); }
+function niceTicks(lo, hi, n=4){
+  const span = hi - lo || Math.abs(hi) || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1,2,2.5,5,10].map(f=>f*mag).find(s => s >= step0);
+  const a = Math.floor(lo/step)*step, b = Math.ceil(hi/step)*step, out = [];
+  for (let x = a; x <= b + step/2; x += step) out.push(+x.toFixed(10));
+  return out;
+}
+function renderTrend(){
+  const el = $("trend"), t = DATA.trend;
+  if (!t || !t.series || !t.series.length){ el.innerHTML = `<p class="muted">No trend for this run.</p>`; return; }
+  $("trendTitle").textContent = `${DATA.metric.label} by month`;
+  const f = Object.entries(t.filters||{}).map(([k,v])=>`${k.replace("_"," ")}: ${[].concat(v).join(", ")}`).join("; ");
+  $("trendSub").textContent = `${monthName(t.series[0].month)} to ${monthName(t.series.at(-1).month)}${f ? " · " + f : ""} · direction: ${t.direction}`;
+  const W = el.clientWidth || 700, H = 280, m = {l:58, r:16, t:12, b:28}, iw = W-m.l-m.r, ih = H-m.t-m.b;
+  const vals = t.series.map(d=>d.value), bar = T.trend_chart === "bar";
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (bar) lo = Math.min(0, lo); else { const p = (hi-lo)*0.15 || 1; lo -= p; hi += p; }
+  const ticks = niceTicks(lo, hi); lo = ticks[0]; hi = ticks.at(-1);
+  const n = vals.length, band = iw / n;
+  const x = i => bar ? m.l + band*i + band/2 : m.l + (n===1 ? iw/2 : iw*i/(n-1));
+  const y = v => m.t + ih - (v-lo)/(hi-lo)*ih;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(DATA.metric.label)} trend">`;
+  const tstep = ticks.length > 1 ? ticks[1]-ticks[0] : 1, tdec = MK()==="percent" ? Math.max(1, Math.min(3, -Math.floor(Math.log10(tstep)) + (tstep*Math.pow(10,-Math.floor(Math.log10(tstep)))%1 ? 1 : 0))) : null;
+  const tl = tv => tdec !== null ? tv.toFixed(tdec) + "%" : num(tv, MK());
+  ticks.forEach(tv => { s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(tv)}" y2="${y(tv)}" stroke="var(--grid)"/><text x="${m.l-8}" y="${y(tv)+4}" text-anchor="end">${esc(tl(tv))}</text>`; });
+  s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(lo)}" y2="${y(lo)}" stroke="var(--axis)"/>`;
+  const every = Math.ceil(n / Math.max(2, Math.floor(iw/70)));
+  t.series.forEach((d,i) => { if (i % every === 0 || i === n-1) s += `<text x="${x(i)}" y="${H-8}" text-anchor="middle">${esc(monthName(d.month).replace(" 20"," '"))}</text>`; });
+  if (bar){
+    const bw = Math.max(3, band - 4);
+    t.series.forEach((d,i) => { const y0 = y(Math.max(0,lo)), y1 = y(d.value), top = Math.min(y0,y1), h = Math.max(1, Math.abs(y0-y1)), last = i===n-1;
+      s += `<path d="${roundTop(x(i)-bw/2, top, bw, h, Math.min(4,bw/2))}" fill="${last ? "var(--accent)" : "var(--primary)"}"/>`; });
+  } else {
+    s += `<path d="${t.series.map((d,i)=>(i?"L":"M")+x(i)+","+y(d.value)).join("")}" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linejoin="round"/>`;
+    const L = n-1; s += `<circle cx="${x(L)}" cy="${y(vals[L])}" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`;
+    s += `<text x="${x(L)}" y="${y(vals[L])+20}" text-anchor="end" style="fill:var(--ink);font-weight:600">${esc(num(vals[L], MK()))}</text>`;
+  }
+  s += `<line id="xh" y1="${m.t}" y2="${m.t+ih}" stroke="var(--axis)" stroke-dasharray="3 3" visibility="hidden"/><circle id="xd" r="5" fill="var(--primary)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`;
+  s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="hit"/></svg>`;
+  el.innerHTML = s;
+  const hit = el.querySelector("#hit"), xh = el.querySelector("#xh"), xd = el.querySelector("#xd");
+  hit.addEventListener("mousemove", ev => {
+    const r = hit.getBoundingClientRect(), px = ev.clientX - r.left;
+    const i = Math.max(0, Math.min(n-1, bar ? Math.floor(px/band) : Math.round(px/iw*(n-1))));
+    xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("visibility","visible");
+    if (!bar){ xd.setAttribute("cx", x(i)); xd.setAttribute("cy", y(vals[i])); xd.setAttribute("visibility","visible"); }
+    const prev = i ? vals[i-1] : null, ch = prev ? (vals[i]-prev)/Math.abs(prev)*100 : null;
+    showTip(`<b>${esc(monthName(t.series[i].month))}</b><br>${esc(DATA.metric.label)}: <b>${esc(num(vals[i], MK()))}</b>${ch!==null?`<br><span class="muted">${esc(pct(ch))} vs prior month</span>`:""}`, ev);
+  });
+  hit.addEventListener("mouseleave", () => { xh.setAttribute("visibility","hidden"); xd.setAttribute("visibility","hidden"); hideTip(); });
+}
+function roundTop(x, y, w, h, r){ r = Math.min(r, h); return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`; }
+function roundEnd(x0, x1, y, h, r){ // horizontal bar from baseline x0 to x1, rounded at the data end
+  const w = Math.abs(x1-x0); r = Math.min(r, w, h/2);
+  if (x1 >= x0) return `M${x0},${y}H${x1-r}Q${x1},${y} ${x1},${y+r}V${y+h-r}Q${x1},${y+h} ${x1-r},${y+h}H${x0}Z`;
+  return `M${x0},${y}H${x1+r}Q${x1},${y} ${x1},${y+r}V${y+h-r}Q${x1},${y+h} ${x1+r},${y+h}H${x0}Z`;
+}
+
+/* ---------- diverging bars (drivers, variance) ---------- */
+function divergingBars(rows, opts){
+  // rows: [{label, value, tip}]; value is signed; one axis centered at 0
+  const hasNeg = rows.some(r=>r.value<0), hasPos = rows.some(r=>r.value>0);
+  const W = opts.width, rowH = 30, m = {l:(opts.labelW||110) + (hasNeg ? 64 : 0), r:hasPos ? 64 : 12, t:6, b:6}, iw = W-m.l-m.r, H = m.t + m.b + rows.length*rowH;
+  const ext = Math.max(...rows.map(r=>Math.abs(r.value)), 1e-9);
+  const x0 = hasNeg && hasPos ? m.l + iw/2 : hasNeg ? m.l + iw : m.l;
+  const sc = (hasNeg && hasPos ? iw/2 : iw) / ext;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(opts.aria)}">`;
+  rows.forEach((r,i) => {
+    const y = m.t + i*rowH + 6, h = rowH - 12, x1 = x0 + r.value*sc, col = r.value >= 0 ? opts.posColor : opts.negColor;
+    s += `<text x="${(opts.labelW||110)-8}" y="${y+h/2+4}" text-anchor="end" style="fill:var(--ink)">${esc(r.label)}</text>`;
+    s += `<path class="bar" data-i="${i}" d="${roundEnd(x0, x1, y, h, 4)}" fill="${col}"/>`;
+    const lx = r.value >= 0 ? Math.max(x1, x0) + 6 : Math.min(x1, x0) - 6;
+    s += `<text x="${lx}" y="${y+h/2+4}" text-anchor="${r.value>=0?"start":"end"}" style="fill:var(--ink)">${esc(r.text)}</text>`;
+    s += `<rect class="hitrow" data-i="${i}" x="0" y="${m.t+i*rowH}" width="${W}" height="${rowH}" fill="transparent"/>`;
+  });
+  s += `<line x1="${x0}" x2="${x0}" y1="${m.t}" y2="${H-m.b}" stroke="var(--axis)"/></svg>`;
+  return s;
+}
+function wireTips(el, rows){
+  el.querySelectorAll(".hitrow").forEach(h => {
+    h.addEventListener("mousemove", ev => showTip(rows[+h.dataset.i].tip, ev));
+    h.addEventListener("mouseleave", hideTip);
+  });
+}
+function renderDrivers(){
+  const el = $("drivers"), c = DATA.contributors;
+  if (!c || !c.by_dimension || !c.by_dimension.length){ el.innerHTML = `<p class="muted">No driver analysis for this run.</p>`; $("driverSub").textContent=""; return; }
+  const dim = c.by_dimension[0], kind = MK();
+  $("driverSub").textContent = `${c.current_period} vs ${c.baseline}, by ${dim.label.toLowerCase()} (strongest of ${c.by_dimension.length} dimensions)`;
+  const rows = dim.members.slice(0, 8).map(mb => ({label: mb.member, value: mb.contribution,
+    text: mb.share_of_change_pct !== null && mb.share_of_change_pct !== undefined ? `${Math.round(mb.share_of_change_pct)}%` : (kind === "percent" ? `${(mb.current-mb.baseline>0?"+":"")}${(mb.current-mb.baseline).toFixed(2)} pts` : num(mb.contribution, kind)),
+    tip: `<b>${esc(mb.member)}</b><br>${esc(DATA.metric.label)}: ${esc(num(mb.baseline, kind))} → <b>${esc(num(mb.current, kind))}</b><br>Share of change: ${esc(mb.share_of_change_pct ?? "n/a")}%`}));
+  let html = `<div class="legend"><span><i style="background:var(--primary)"></i>Pushed ${esc(DATA.metric.label.toLowerCase())} up</span><span><i style="background:var(--neg)"></i>Pushed it down</span></div>`;
+  html += divergingBars(rows, {width: el.clientWidth || 380, aria: "Contribution by " + dim.label, posColor: "var(--primary)", negColor: "var(--neg)", labelW: 96});
+  const dd = c.drill_down;
+  if (dd && dd.top_member){
+    const w = Object.entries(dd.within).map(([k,v])=>`${k.replace("_"," ")} ${[].concat(v).join(", ")}`).join(", ");
+    html += `<p style="margin:12px 0 0"><b>Drill-down:</b> within ${esc(w)}, the change sits in ${esc(dd.dimension.replace("_"," "))} <b>${esc(dd.top_member.member)}</b> (${esc(num(dd.top_member.baseline, kind))} → ${esc(num(dd.top_member.current, kind))}).</p>`;
+  }
+  el.innerHTML = html; wireTips(el, rows);
+}
+function renderVariance(){
+  const el = $("variance"), v = DATA.variance;
+  if (!v || !v.items){ el.innerHTML = `<p class="muted">No variance for this run.</p>`; $("varSub").textContent = ""; return; }
+  const kind = MK();
+  $("varSub").textContent = `${DATA.metric.label} vs ${v.against.replace("_"," ")}, ${v.period}, by ${v.dimension.replace("_"," ")}`;
+  const rows = v.items.map(it => ({label: it.member, value: it.variance_pct, text: pct(it.variance_pct),
+    tip: `<b>${esc(it.member)}</b><br>Actual ${esc(num(it.actual, kind))}<br>Comparison ${esc(num(it.comparison, kind))}<br>Variance ${esc(num(it.variance, kind))} (${esc(pct(it.variance_pct))})`}));
+  let html = `<div class="legend"><span><i style="background:var(--primary)"></i>Above</span><span><i style="background:var(--neg)"></i>Below</span></div>`;
+  html += divergingBars(rows, {width: el.clientWidth || 600, aria: "Variance by " + v.dimension, posColor: "var(--primary)", negColor: "var(--neg)"});
+  html += `<table style="margin-top:8px"><thead><tr><th>${esc(v.dimension.replace("_"," "))}</th><th class="num">Actual</th><th class="num">Comparison</th><th class="num">Variance</th><th class="num">%</th></tr></thead><tbody>`;
+  [...v.items, Object.assign({member:"Total"}, v.total)].forEach(it => { html += `<tr${it.member==="Total"?' style="font-weight:600"':""}><td>${esc(it.member)}</td><td class="num">${esc(num(it.actual,kind))}</td><td class="num">${esc(num(it.comparison,kind))}</td><td class="num">${esc(num(it.variance,kind))}</td><td class="num">${esc(pct(it.variance_pct))}</td></tr>`; });
+  el.innerHTML = html + "</tbody></table>"; wireTips(el, rows);
+}
+
+/* ---------- tables ---------- */
+const COL_KIND = c => /rate|pct|percent/.test(c) ? "percent" : /mrr|amount|arpu|discount|revenue|budget/.test(c) ? "currency" : "count";
+function renderResult(){
+  const r = DATA.result, el = $("result");
+  if (!r || !r.rows){ el.innerHTML = `<p class="muted">No query result.</p>`; return; }
+  $("resSub").textContent = `${r.rows.length} rows · governance: ${r.decision}${(r.masked_columns||[]).length ? " · masked: " + r.masked_columns.join(", ") : ""}${Object.keys(r.row_filters||{}).length ? " · row filters applied" : ""}`;
+  el.innerHTML = `<table><thead><tr>${r.columns.map(c=>`<th class="${typeof r.rows[0]?.[c]==="number"?"num":""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+    r.rows.map(row => `<tr>${r.columns.map(c => typeof row[c] === "number" ? `<td class="num">${esc(/_id$|_key$/.test(c) ? row[c] : num(row[c], COL_KIND(c)))}</td>` : `<td>${esc(row[c])}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+}
+function statusBadge(kind, text){
+  const icon = {good:"✓", warning:"!", serious:"!", critical:"✕"}[kind];
+  return `<span class="status"><span class="dot ${kind}" aria-hidden="true">${icon}</span>${esc(text)}</span>`;
+}
+function renderQuality(){
+  const q = DATA.quality, el = $("quality");
+  if (!q){ el.innerHTML = `<p class="muted">The Data Quality Agent was not part of this run.</p>`; return; }
+  let html = `<table><thead><tr><th>Table</th><th class="num">Trust score</th><th>Status</th><th>Failed rules</th></tr></thead><tbody>`;
+  Object.entries(q.trust||{}).forEach(([t,v]) => {
+    const k = v.status === "trusted" ? "good" : v.status === "use with caution" ? "warning" : "critical";
+    html += `<tr><td>${esc(t)}</td><td class="num">${esc(v.score)}</td><td>${statusBadge(k, v.status)}</td><td>${esc((v.failed_rules||[]).join(", ") || "none")}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  if ((q.issues||[]).length){
+    html += `<div class="issues" style="margin-top:10px">` + q.issues.map(i => `<div class="issue">${statusBadge(i.severity==="error"?"critical":"warning", i.rule)}<div>${esc(i.explanation)}</div><div class="muted">Action: ${esc(i.recommended_action)} · Owner: ${esc(i.owner)}</div></div>`).join("") + `</div>`;
+  } else html += `<p class="muted" style="margin:10px 0 0">All rules passed for these tables.</p>`;
+  el.innerHTML = html;
+}
+function renderGovernance(){
+  const g = DATA.governance, el = $("governance");
+  if (!g){ el.innerHTML = `<p class="muted">The Data Governance Agent was not part of this run.</p>`; return; }
+  const first = Object.values(g.access)[0];
+  $("govSub").textContent = `Role: ${g.role}${first && first.role_description ? " · " + first.role_description : ""}`;
+  let html = `<table><thead><tr><th>Table</th><th>Decision</th><th>Masked or denied columns</th><th>Row filter</th></tr></thead><tbody>`;
+  Object.entries(g.access).forEach(([t,a]) => {
+    const k = a.decision === "allowed" ? "good" : a.decision === "denied" ? "critical" : "warning";
+    const cols = Object.entries(a.columns||{}).filter(([,d]) => d !== "allowed").map(([c,d]) => `${c} (${d})`).join(", ") || "none";
+    html += `<tr><td>${esc(t)}</td><td>${statusBadge(k, a.decision)}</td><td style="white-space:normal">${esc(cols)}</td><td>${esc(a.row_filter || "none")}</td></tr>`;
+  });
+  el.innerHTML = html + "</tbody></table>";
+}
+function renderSql(){
+  $("sql").textContent = DATA.sql || "-- no SQL for this run";
+  const o = DATA.optimizations || [], p = DATA.plan || [];
+  $("opt").innerHTML = (o.length ? `<p style="margin:12px 0 4px"><b>Optimizations</b></p><ul style="margin:0">${o.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>` : "") +
+    (p.length ? `<p style="margin:12px 0 4px"><b>Execution plan</b></p><ul style="margin:0" class="muted">${p.map(x=>`<li><code>${esc(x)}</code></li>`).join("")}</ul>` : "");
+}
+function renderTrace(){
+  $("trace").innerHTML = (DATA.trace||[]).map((s,i) => `<div class="step"><b>${i+1}. ${esc(AGENT_NAMES[s.agent] || s.agent)} Agent</b><div class="tools">${s.tools.map(t=>`<span>${esc(t)}</span>`).join("")}</div><div class="muted" style="white-space:pre-wrap">${esc(s.answer)}</div></div>`).join("");
+}
+
+/* ---------- CSV ---------- */
+$("csvBtn").onclick = () => {
+  const r = DATA.result; if (!r || !r.rows) return;
+  const q = v => { v = v ?? ""; v = String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; };
+  const csv = [r.columns.map(q).join(","), ...r.rows.map(row => r.columns.map(c => q(row[c])).join(","))].join("\n");
+  download("query_result.csv", csv, "text/csv");
+};
+function download(name, text, type){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text],{type})); a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000); }
+
+/* ---------- Customize panel ---------- */
+function applyTheme(){
+  const root = document.documentElement;
+  root.dataset.mode = T.mode; root.dataset.density = T.density;
+  root.style.setProperty("--primary", T.primary); root.style.setProperty("--accent", T.accent);
+  const empty = {variance: !DATA.variance, drivers: !DATA.contributors, trend: !DATA.trend, kpis: !DATA.trend && !DATA.variance};
+  document.querySelectorAll("[data-section]").forEach(s => s.style.display = T.sections.includes(s.dataset.section) && !empty[s.dataset.section] ? "" : "none");
+  const res = document.querySelector('[data-section="result"]'); res.classList.toggle("span12", !!empty.variance || !T.sections.includes("variance")); res.classList.toggle("span6", !(empty.variance || !T.sections.includes("variance")));
+  const tr = document.querySelector('[data-section="trend"]'); const nodrv = empty.drivers || !T.sections.includes("drivers"); tr.classList.toggle("span12", nodrv); tr.classList.toggle("span8", !nodrv);
+  $("title").textContent = T.title || "Business Insights";
+}
+function syncControls(){
+  $("c_theme").value = T.theme; $("c_primary").value = T.primary; $("c_accent").value = T.accent;
+  $("c_number_format").value = T.number_format; $("c_decimals").value = T.decimals; $("c_currency").value = T.currency;
+  ["mode","density","trend_chart"].forEach(k => $("c_"+k).querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === T[k])));
+  $("c_sections").innerHTML = Object.entries(SECTION_LABELS).map(([k,l]) => `<label><input type="checkbox" data-s="${k}" ${T.sections.includes(k)?"checked":""}> ${l}</label>`).join("");
+  $("c_sections").querySelectorAll("input").forEach(i => i.onchange = () => { T.sections = [...$("c_sections").querySelectorAll("input:checked")].map(x=>x.dataset.s); update(); });
+}
+function update(){ save(); applyTheme(); renderAll(); syncControls(); }
+$("custBtn").onclick = () => $("panel").classList.add("open");
+$("closePanel").onclick = () => $("panel").classList.remove("open");
+$("c_theme").onchange = e => { T.theme = e.target.value; Object.assign(T, PRESETS[T.theme]); if (T.theme === "high_contrast") T.mode = T.mode; update(); };
+$("c_primary").oninput = e => { T.primary = e.target.value; update(); };
+$("c_accent").oninput = e => { T.accent = e.target.value; update(); };
+$("c_number_format").onchange = e => { T.number_format = e.target.value; update(); };
+$("c_decimals").onchange = e => { T.decimals = Math.max(0, Math.min(3, +e.target.value||0)); update(); };
+$("c_currency").onchange = e => { T.currency = e.target.value; update(); };
+["mode","density","trend_chart"].forEach(k => $("c_"+k).querySelectorAll("button").forEach(b => b.onclick = () => { T[k] = b.dataset.v; update(); }));
+$("resetTheme").onclick = () => { localStorage.removeItem(KEY); T = Object.assign({}, base); update(); };
+$("exportTheme").onclick = () => download("dashboard_theme.json", JSON.stringify(T, null, 2), "application/json");
+$("importTheme").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { try{ const o = JSON.parse(txt); T = Object.assign({}, base, o); update(); }catch(err){ alert("Not a valid theme file"); } }); };
+
+/* ---------- page ---------- */
+function renderMeta(){
+  $("question").textContent = DATA.question;
+  const f = Object.entries(DATA.filters||{}).map(([k,v])=>`${k.replace("_"," ")}: ${[].concat(v).join(", ")}`).join("; ");
+  $("meta").innerHTML = [["Role", DATA.role], ["Metric", DATA.metric.label], f ? ["Filters", f] : null, ["Agents", DATA.agents.join(" → ")]]
+    .filter(Boolean).map(([k,v]) => `<span class="chip">${k}: <b>${esc(v)}</b></span>`).join("");
+  $("foot").textContent = `Generated ${DATA.generated} by the Business Insights Agent (${DATA.backend} mode). Synthetic data. Charts: one axis per chart; hover any mark for exact values.`;
+}
+function renderAll(){ renderKpis(); renderStory(); renderTrend(); renderDrivers(); renderVariance(); renderResult(); renderQuality(); renderGovernance(); renderSql(); renderTrace(); }
+if (!DATA){ document.body.innerHTML = "<p style='padding:40px'>No data. Generate this page with <code>bia dashboard</code>.</p>"; }
+else { renderMeta(); applyTheme(); syncControls(); renderAll(); let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderAll, 150); }); }
+</script>
+</body>
+</html>

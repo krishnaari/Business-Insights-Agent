@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "business-insights-agent"
+version = "0.1.0"
+description = "Five AWS Bedrock sub-agents (schema, governance, NL to SQL, data quality, business insight) for trusted, governed analytics dashboards."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Krishna Ari"}]
+dependencies = [
+  "langchain>=1.0",
+  "langchain-core>=1.0",
+  "langchain-aws>=1.0",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+bia = "bia.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bia = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
